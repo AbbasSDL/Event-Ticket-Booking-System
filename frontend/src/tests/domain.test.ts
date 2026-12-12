@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EMPTY_EVENT, validateEvent } from '../features/admin/eventForm'
+import { checkoutQuote } from '../features/bookings/checkoutQuote'
+import { EMPTY_PROFILE, toProfileInput, validateProfile } from '../features/profile/profileForm'
+import { clearSession, completeProfile, readSession, saveSession } from '../services/session'
+import { formatDateTime, formatMoney, toLocalDateTime } from '../utils/format'
+
+afterEach(() => {
+  clearSession()
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+describe('checkout and display', () => {
+  it.each(['', '-1', '1.2', '0', '3', '99'])(
+    'rejects an invalid quantity %j without a total',
+    (quantity) => {
+      expect(checkoutQuote(quantity, '1.99', 2)).toEqual({
+        valid: false,
+        error: 'Choose a whole number from 1 to 2.',
+      })
+    },
+  )
+
+  it('calculates a decimal total and handles a free ticket', () => {
+    expect(checkoutQuote('3', '0.10', 3)).toEqual({ valid: true, tickets: 3, total: 0.3 })
+    expect(checkoutQuote('1', '0.00', 8)).toEqual({ valid: true, tickets: 1, total: 0 })
+    expect(checkoutQuote('200', '99999999.99', 250).valid).toBe(false)
+  })
+
+  it('formats stored prices without converting them and safely displays invalid dates', () => {
+    expect(formatMoney('1234.50')).toBe('$1,234.50')
+    expect(formatMoney('')).toBe('—')
+    expect(formatDateTime('invalid')).toBe('Date unavailable')
+    expect(toLocalDateTime('invalid')).toBe('')
+    expect(toLocalDateTime('2030-08-15T12:40:00Z')).toMatch(/^2030-08-15T\d{2}:\d{2}$/)
+  })
+
+  it('formats a confirmed INR deployment with Indian grouping', async () => {
+    vi.stubEnv('VITE_TICKET_CURRENCY', 'INR')
+    vi.resetModules()
+    const format = await import('../utils/format')
+    expect(format.formatMoney('123456.50')).toBe('₹1,23,456.50')
+  })
+})
+
+describe('form validation', () => {
+  it('requires a phone number only for user profiles and trims optional values', () => {
+    const draft = { ...EMPTY_PROFILE, fullName: '  Example Name  ', gender: '  ' }
+    expect(validateProfile(draft, false)).toEqual({})
+    expect(validateProfile(draft, true)).toEqual({ phone: 'Enter your phone number.' })
+    expect(toProfileInput(draft)).toEqual({
+      full_name: 'Example Name',
+      phone_number: null,
+      gender: null,
+      address: null,
+    })
+  })
+
+  it('rejects blank text, impossible stock, and missing dates together', () => {
+    expect(validateEvent({ ...EMPTY_EVENT, name: ' ', seats_available: '2.2' })).toMatchObject({
+      valid: false,
+      errors: {
+        name: expect.any(String),
+        starts_at: expect.any(String),
+        seats_available: expect.any(String),
+      },
+    })
+  })
+})
+
+it('uses the API lifetime for sign-in and preserves a pre-refactor session', () => {
+  sessionStorage.setItem('access_token', 'legacy-demo-session')
+  sessionStorage.setItem('account_role', 'admin')
+  expect(readSession()).toEqual({ expiresAt: null, profileComplete: false, role: 'admin' })
+
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
+  expect(
+    saveSession({
+      access_token: 'new-demo-session',
+      token_type: 'bearer',
+      expires_in: 60,
+      role: 'admin',
+      profile_complete: false,
+    }),
+  ).toEqual({
+    expiresAt: Date.parse('2030-01-01T00:01:00Z'),
+    profileComplete: false,
+    role: 'admin',
+  })
+  expect(completeProfile()?.profileComplete).toBe(true)
+  clearSession()
+  expect(readSession()).toBeNull()
+})

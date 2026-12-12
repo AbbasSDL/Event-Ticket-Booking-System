@@ -1,0 +1,111 @@
+:root {
+  color-scheme: light;
+  --app-primary: #181a1f;
+  --app-primary-hover: #30333a;
+  --app-primary-tint: #e5e7eb;
+  --app-on-primary: #ffffff;
+
+  --app-canvas: #f2f4f6;
+  --app-surface: #fbfcfd;
+  --app-border: #e1e5e9;
+  --app-ink: #111315;
+  --app-ink-muted: #656b75;
+  --app-disabled: #a3a8b2;
+  --app-accent: #1c2541;
+  --app-accent-soft: #d6e0f5;
+  --app-focus: #1c2541;
+
+  --app-success: #18794e;
+  --app-warning: #986000;
+  --app-error: #c03b4a;
+
+  --app-tier-vip: #1c2541;
+  --app-tier-family: #656b75;
+  --app-tier-balcony: #a3a8b2;
+  --app-seat-sold: #e5e7eb;
+}
+
+.dark {
+  color-scheme: dark;
+  --app-primary: #f5f6f8;
+  --app-primary-hover: #e5e7eb;
+  --app-primary-tint: #30353c;
+  --app-on-primary: #202329;
+
+  --app-canvas: #1b1e23;
+  --app-surface: #24282e;
+  --app-border: #3a4049;
+  --app-ink: #f0f2f5;
+  --app-ink-muted: #b0b5be;
+  --app-disabled: #7d838d;
+  --app-accent: #d6e0f5;
+  --app-accent-soft: #1c2541;
+  --app-focus: #d6e0f5;
+
+  --app-success: #31b981;
+  --app-warning: #f2b84b;
+  --app-error: #e8757e;
+
+  --app-tier-vip: #d6e0f5;
+  --app-tier-family: #b0b5be;
+  --app-tier-balcony: #7d838d;
+  --app-seat-sold: #333740;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --app-primary: #f5f6f8;
+    --app-primary-hover: #e5e7eb;
+    --app-primary-tint: #30353c;
+    --app-on-primary: #202329;
+
+    --app-canvas: #1b1e23;
+    --app-surface: #24282e;
+    --app-border: #3a4049;
+    --app-ink: #f0f2f5;
+    --app-ink-muted: #b0b5be;
+    --app-disabled: #7d838d;
+    --app-accent: #d6e0f5;
+    --app-accent-soft: #1c2541;
+    --app-focus: #d6e0f5;
+
+    --app-success: #31b981;
+    --app-warning: #f2b84b;
+    --app-error: #e8757e;
+
+    --app-tier-vip: #d6e0f5;
+    --app-tier-family: #b0b5be;
+    --app-tier-balcony: #7d838d;
+    --app-seat-sold: #333740;
+  }
+}
+
+:root {
+  --app-interaction-duration: 180ms;
+}
+
+@theme inline {
+  --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-tint: var(--app-primary-tint);
+  --color-on-primary: var(--app-on-primary);
+
+  --color-canvas: var(--app-canvas);
+  --color-surface: var(--app-surface);
+  --color-border: var(--app-border);
+  --color-ink: var(--app-ink);
+  --color-ink-muted: var(--app-ink-muted);
+  --color-disabled: var(--app-disabled);
+  --color-accent: var(--app-accent);
+  --color-accent-soft: var(--app-accent-soft);
+
+  --color-success: var(--app-success);
+  --color-warning: var(--app-warning);
+  --color-error: var(--app-error);
+
+  --color-tier-vip: var(--app-tier-vip);
+  --color-tier-family: var(--app-tier-family);
+  --color-tier-balcony: var(--app-tier-balcony);
+  --color-seat-sold: var(--app-seat-sold);
+}

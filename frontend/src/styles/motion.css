@@ -1,0 +1,65 @@
+@keyframes event-pass-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.event-pass-float {
+  animation: event-pass-float 6s ease-in-out infinite;
+}
+
+@keyframes featured-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.featured-slide-in {
+  animation: featured-slide-in 350ms ease-out both;
+}
+
+@keyframes feedback-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-pass-float,
+  .featured-slide-in,
+  .eventide-hover-card,
+  .eventide-feedback-toast,
+  .glass-pill,
+  button:not(:disabled) {
+    animation: none;
+    transition: none;
+  }
+
+  .eventide-hover-card:hover,
+  .eventide-feedback-toast:hover,
+  .glass-pill:hover:not(:disabled),
+  .glass-pill:active:not(:disabled),
+  button:not(:disabled):hover,
+  button:not(:disabled):active {
+    transform: none;
+  }
+
+  .eventide-hover-card:hover {
+    translate: 0 0;
+    scale: 1;
+  }
+}
