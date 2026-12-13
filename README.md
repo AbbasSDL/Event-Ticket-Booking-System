@@ -10,7 +10,7 @@ Eventide is a full-stack ticket booking application. Attendees can register, dis
 
 - Node.js 22.22.2+, 24.15+, or 26+ with npm. The repository was checked with Node.js 26.
 - Python 3.12 or newer.
-- PostgreSQL with a database and role for Eventide.
+- A Neon PostgreSQL database and role for Eventide.
 - Chrome or a Playwright-installed Chromium browser for the browser suite.
 
 ## Start the backend
@@ -23,10 +23,14 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e '.[test]'
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
-Set `DATABASE_URL` to your PostgreSQL connection string. Replace the example `JWT_SECRET_KEY` with a random secret of at least 32 characters. `ACCESS_TOKEN_EXPIRE_MINUTES` defaults to 30. `MEDIA_DIRECTORY` can override the default `backend/media/` directory. Keep the database and media directory together in backups.
+In Neon Console, open **Connect**, select your branch and database, and copy the pooled connection string into `DATABASE_URL` in `backend/.env`. Turn off **Connection pooling** and copy the direct connection string into `DATABASE_URL_UNPOOLED` for Alembic. If you put a direct URL in `DATABASE_URL`, Alembic can use it too. Keep the TLS options from both URLs. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app)
+
+Replace the example `JWT_SECRET_KEY` with a random secret of at least 32 characters. `ACCESS_TOKEN_EXPIRE_MINUTES` defaults to 30. `MEDIA_DIRECTORY` can override the default `backend/media/` directory. Keep the database and media directory together in backups.
+
+To bring over existing users, events, and bookings, restore a dump of your local PostgreSQL database into an empty Neon database before running Alembic. [Neon dump and restore guide](https://neon.com/docs/import/migrate-from-postgres)
 
 ```bash
 alembic upgrade head
