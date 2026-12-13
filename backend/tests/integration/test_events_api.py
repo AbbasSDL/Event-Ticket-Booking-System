@@ -245,6 +245,8 @@ def test_admin_can_update_and_delete_event(client):
 
 
 def test_admin_can_upload_and_serve_event_image(client):
+    assert client.get("/media/events/missing.webp").status_code == 404
+
     headers = register_admin(client)
     created = client.post(
         "/api/events",

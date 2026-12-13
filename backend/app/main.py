@@ -50,9 +50,10 @@ def create_app(
         jwt_secret_key=settings.jwt_secret_key.get_secret_value(),
         access_token_expire_minutes=settings.access_token_expire_minutes,
     )
+    settings.media_directory.mkdir(parents=True, exist_ok=True)
     app.mount(
         "/media",
-        StaticFiles(directory=str(settings.media_directory), check_dir=False),
+        StaticFiles(directory=settings.media_directory),
         name="media",
     )
     app.include_router(auth_router)
