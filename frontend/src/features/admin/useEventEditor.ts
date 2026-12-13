@@ -167,7 +167,7 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
 
   function save() {
     if (imageError) return
-    const validation = validateEvent(draft)
+    const validation = validateEvent(draft, Boolean(event))
     if (!validation.valid) {
       setErrors(validation.errors)
       onFeedback('Check the highlighted event fields.', 'error')

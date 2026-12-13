@@ -90,7 +90,7 @@ In Vercel, choose **Add New → Project** and import the same repository. Set th
 | Node.js Version | `26.x` |
 | Production Branch | `main` under **Settings → Environments → Production → Branch Tracking** |
 
-The frontend displays stored ticket amounts in `INR` by default. Set `VITE_TICKET_CURRENCY` under **Settings → Environment Variables → Production** to override the display currency. Vite embeds `VITE_` values in the browser bundle, so keep them public. `EVENTIDE_API_TARGET` applies to the local Vite dev proxy. Redeploy after changing a Vercel environment variable. [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables) · [Vercel production branch](https://vercel.com/docs/git#production-branch)
+The frontend displays stored ticket amounts in Indian rupees. `EVENTIDE_API_TARGET` applies to the local Vite dev proxy. [Vercel production branch](https://vercel.com/docs/git#production-branch)
 
 Deploy and copy the stable production domain shown by Vercel. Previews built with the same `vercel.json` send API and media requests to the same Render service. Use a separate Render service and database in the rewrite destinations when using previews to test writes against staging data.
 

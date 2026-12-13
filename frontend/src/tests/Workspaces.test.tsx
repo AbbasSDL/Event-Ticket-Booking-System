@@ -95,7 +95,7 @@ beforeEach(() => {
     email: 'user@example.com',
     full_name: 'Test User',
     phone_number: '+1 555 0100',
-    gender: null,
+    gender: 'Prefer not to say',
     address: null,
     role: 'user',
     created_at: '2030-07-01T10:00:00Z',
@@ -324,21 +324,24 @@ describe('role-specific home pages', () => {
     expect(await screen.findByText('Test User')).toBeInTheDocument()
     expect(screen.getByText('user@example.com')).toBeInTheDocument()
     expect(screen.getByText('+1 555 0100')).toBeInTheDocument()
-    expect(screen.getAllByText('Not provided')).toHaveLength(2)
+    expect(screen.getByText('Not provided')).toBeInTheDocument()
     expect(getProfile).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const gender = screen.getByRole('combobox', { name: /^Gender\b/ })
+    expect(gender).toHaveValue('Prefer not to say')
+    expect(within(gender).getByRole('option', { name: 'Prefer not to say' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Full name'), {
       target: { value: 'Updated User' },
     })
     fireEvent.change(screen.getByLabelText('Phone number'), {
-      target: { value: '+1 555 0199' },
+      target: { value: '8765432109' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
     expect(updateProfile).toHaveBeenCalledWith({
       full_name: 'Updated User',
-      phone_number: '+1 555 0199',
-      gender: null,
+      phone_number: '+918765432109',
+      gender: 'Prefer not to say',
       address: null,
     })
     expect(await screen.findByRole('status')).toHaveTextContent('Your profile has been updated.')

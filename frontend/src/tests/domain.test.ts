@@ -43,11 +43,11 @@ describe('checkout and display', () => {
     expect(toLocalDateTime('2030-08-15T12:40:00Z')).toMatch(/^2030-08-15T\d{2}:\d{2}$/)
   })
 
-  it('honors an explicit currency override', async () => {
+  it('formats rupees even with a legacy USD build setting', async () => {
     vi.stubEnv('VITE_TICKET_CURRENCY', 'USD')
     vi.resetModules()
     const format = await import('../utils/format')
-    expect(format.formatMoney('123456.50')).toBe('$123,456.50')
+    expect(format.formatMoney('123456.50')).toBe('₹1,23,456.50')
   })
 })
 
@@ -64,6 +64,16 @@ describe('form validation', () => {
     })
   })
 
+  it('normalizes Indian mobile numbers and validates optional numbers when entered', () => {
+    const draft = { ...EMPTY_PROFILE, fullName: 'Example Name', phone: '+91 98765-43210' }
+    expect(validateProfile(draft, true)).toEqual({})
+    expect(toProfileInput(draft).phone_number).toBe('+919876543210')
+    expect(validateProfile({ ...draft, phone: '5123456789' }, false).phone).toContain('10-digit')
+    expect(validateProfile({ ...draft, phone: '+91+919876543210' }, true).phone).toContain(
+      '10-digit',
+    )
+  })
+
   it('rejects blank text, impossible stock, and missing dates together', () => {
     expect(validateEvent({ ...EMPTY_EVENT, name: ' ', seats_available: '2.2' })).toMatchObject({
       valid: false,
@@ -73,6 +83,23 @@ describe('form validation', () => {
         seats_available: expect.any(String),
       },
     })
+  })
+
+  it('requires positive seats for a new event and supports editing a sold-out event', () => {
+    const draft = {
+      event_code: 'TEST-01',
+      name: 'Demo Event',
+      venue: 'Demo Hall',
+      category: 'Music',
+      starts_at: '2030-08-15T18:00',
+      ticket_price: '25.00',
+      seats_available: '0',
+    }
+    expect(validateEvent(draft)).toMatchObject({
+      valid: false,
+      errors: { seats_available: expect.any(String) },
+    })
+    expect(validateEvent(draft, true)).toMatchObject({ valid: true, input: { seats_available: 0 } })
   })
 })
 

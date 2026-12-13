@@ -1,11 +1,6 @@
-const configuredCurrency: unknown = import.meta.env.VITE_TICKET_CURRENCY
-export const ticketCurrency =
-  typeof configuredCurrency === 'string' &&
-  Intl.supportedValuesOf('currency').includes(configuredCurrency.toUpperCase())
-    ? configuredCurrency.toUpperCase()
-    : 'INR'
+export const ticketCurrency = 'INR'
 
-const moneyFormat = new Intl.NumberFormat(ticketCurrency === 'INR' ? 'en-IN' : 'en-US', {
+const moneyFormat = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: ticketCurrency,
   minimumFractionDigits: 2,

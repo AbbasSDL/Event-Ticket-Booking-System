@@ -14,7 +14,7 @@ class EventCreateRequest(BaseModel):
     category: str = Field(min_length=1, max_length=50)
     starts_at: datetime
     ticket_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
-    seats_available: int = Field(ge=0, le=MAX_EVENT_SEATS)
+    seats_available: int = Field(ge=1, le=MAX_EVENT_SEATS, strict=True)
 
     @field_validator("event_code")
     @classmethod
@@ -41,7 +41,7 @@ class EventCreateRequest(BaseModel):
 
 
 class EventUpdateRequest(EventCreateRequest):
-    pass
+    seats_available: int = Field(ge=0, le=MAX_EVENT_SEATS, strict=True)
 
 
 class EventImportRequest(BaseModel):
