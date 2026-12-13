@@ -146,6 +146,7 @@ async function userJourney(browser, baseURL, audits) {
   await quantity.fill('21')
   assert.equal(await submit.isDisabled(), true)
   await quantity.fill('2')
+  await checkout.getByText('₹2,469.00', { exact: true }).first().waitFor()
   await checkout.getByLabel('Payment method').selectOption('demo_upi')
   await audit(page, 'checkout, dark', audits)
   await submit.click()
@@ -232,15 +233,24 @@ async function adminJourney(browser, baseURL, audits, scratch) {
     'Browser Verification Conference',
   )
   await page.getByLabel('Seats available', { exact: true }).fill('25')
+  await page.getByLabel('Image URL', { exact: true }).fill('https://events.example.com/poster.png')
+  await page.getByRole('button', { name: 'Create event', exact: true }).click()
+  await page.getByText('Event created.', { exact: true }).waitFor()
+  const name = 'Browser Verification Conference'
+  const poster = page
+    .getByRole('article')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) })
+    .locator('img[src^="/media/events/"]')
+  const posterURL = await poster.getAttribute('src')
+  const posterResponse = await page.request.get(posterURL)
+  assert.equal(posterResponse.headers()['content-type'], 'image/png')
+
+  await page.getByRole('button', { name: `Edit ${name}` }).click()
+  await page.getByLabel('Event name', { exact: true }).fill('Updated Browser Conference')
   const image = await readFile(join(scratch, 'media', 'events', 'sample.png'))
   await page
     .getByLabel('Upload event image')
     .setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: image })
-  await page.getByRole('button', { name: 'Create event', exact: true }).click()
-  await page.getByText('Event created.', { exact: true }).waitFor()
-  const name = 'Browser Verification Conference'
-  await page.getByRole('button', { name: `Edit ${name}` }).click()
-  await page.getByLabel('Event name', { exact: true }).fill('Updated Browser Conference')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await page.getByText('Event updated.', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Delete Updated Browser Conference' }).click()

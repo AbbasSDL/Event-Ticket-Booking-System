@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -7,11 +7,27 @@ from app.core.event_images import IMAGE_EXTENSIONS, MAX_EVENT_IMAGE_BYTES, match
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories.event import EventRepository
-from app.schemas.events import EventResponse
+from app.schemas.events import EventImageLinkRequest, EventResponse
+from app.services.event_import import EventImportError, download_event_image
 from app.services.event_media import store_event_image
 from app.services.events import EventNotFound
 
 router = APIRouter()
+
+
+@router.post("/image-preview", response_class=Response)
+def preview_event_image(
+    payload: EventImageLinkRequest,
+    _admin: User = Depends(require_admin),
+) -> Response:
+    try:
+        image, media_type = download_event_image(payload.image_url.strip())
+    except EventImportError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(error),
+        ) from error
+    return Response(content=image, media_type=media_type)
 
 
 def _image_too_large() -> HTTPException:

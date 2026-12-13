@@ -36,18 +36,18 @@ describe('checkout and display', () => {
   })
 
   it('formats stored prices without converting them and safely displays invalid dates', () => {
-    expect(formatMoney('1234.50')).toBe('$1,234.50')
+    expect(formatMoney('123456.50')).toBe('₹1,23,456.50')
     expect(formatMoney('')).toBe('—')
     expect(formatDateTime('invalid')).toBe('Date unavailable')
     expect(toLocalDateTime('invalid')).toBe('')
     expect(toLocalDateTime('2030-08-15T12:40:00Z')).toMatch(/^2030-08-15T\d{2}:\d{2}$/)
   })
 
-  it('formats a confirmed INR deployment with Indian grouping', async () => {
-    vi.stubEnv('VITE_TICKET_CURRENCY', 'INR')
+  it('honors an explicit currency override', async () => {
+    vi.stubEnv('VITE_TICKET_CURRENCY', 'USD')
     vi.resetModules()
     const format = await import('../utils/format')
-    expect(format.formatMoney('123456.50')).toBe('₹1,23,456.50')
+    expect(format.formatMoney('123456.50')).toBe('$123,456.50')
   })
 })
 
