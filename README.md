@@ -4,18 +4,18 @@ Eventide is a full-stack ticket booking application. Attendees can register, dis
 
 - **Frontend** uses React, TypeScript, Vite, and Tailwind CSS. Vitest and Testing Library cover UI and API behavior. Playwright and axe-core cover browser journeys and automated accessibility checks.
 - **Backend** uses FastAPI, Pydantic, SQLAlchemy, Alembic, and PostgreSQL. Pytest uses isolated SQLite databases by default and can run a PostgreSQL concurrency check.
-- **Payments** use demo Card and UPI methods. Checkout makes no real charge and collects no payment credentials.
+- **Payments** simulate Card and UPI checkout in Indian rupees. The only payment input is the choice of demo method.
 
 ## Prerequisites
 
-- Node.js 22.22.2+, 24.15+, or 26+ with npm. The repository was checked with Node.js 26.
+- Node.js with npm. Use 22.22.2 or later in the 22.x series, 24.15.0 or later in the 24.x series, or 26.0.0 and newer.
 - Python 3.12 or newer.
-- A Neon PostgreSQL database and role for Eventide.
-- Chrome or a Playwright-installed Chromium browser for the browser suite.
+- A PostgreSQL database and a role that can run migrations. The setup below uses Neon.
+- Google Chrome or Playwright's Chromium for the optional browser checks.
 
 ## Start the backend
 
-From the repository root:
+Run these commands from the repository root.
 
 ```bash
 cd backend
@@ -26,22 +26,30 @@ python -m pip install -e '.[test]'
 test -f .env || cp .env.example .env
 ```
 
-In Neon Console, open **Connect**, select your branch and database, and copy the pooled connection string into `DATABASE_URL` in `backend/.env`. Turn off **Connection pooling** and copy the direct connection string into `DATABASE_URL_UNPOOLED` for Alembic. If you put a direct URL in `DATABASE_URL`, Alembic can use it too. Keep the TLS options from both URLs. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app)
+In Neon Console, open **Connect** and select your branch, database, and role. Keep the TLS options on the connection strings you copy. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app)
 
-Replace the example `JWT_SECRET_KEY` with a random secret of at least 32 characters. `ACCESS_TOKEN_EXPIRE_MINUTES` defaults to 30. `MEDIA_DIRECTORY` can override the default `backend/media/` directory. Keep the database and media directory together in backups.
+Set these values in `backend/.env`.
 
-To bring over existing users, events, and bookings, restore a dump of your local PostgreSQL database into an empty Neon database before running Alembic. [Neon dump and restore guide](https://neon.com/docs/import/migrate-from-postgres)
+| Variable                      | Value                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                | Required. Use the pooled Neon connection string for the API. A direct PostgreSQL connection string also works.                                               |
+| `DATABASE_URL_UNPOOLED`       | Optional. Turn off **Connection pooling** in Neon to copy a direct connection string to the same database for Alembic. Alembic falls back to `DATABASE_URL`. |
+| `JWT_SECRET_KEY`              | Required. Replace the example with a random secret of at least 32 characters.                                                                                |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Optional. Defaults to `30`.                                                                                                                                  |
+| `MEDIA_DIRECTORY`             | Optional. Defaults to `backend/media/`. FastAPI creates the directory at startup.                                                                            |
+
+If you are migrating an existing instance, restore its database dump into an empty destination before running Alembic. Copy its `events/` folder to the new media directory to preserve poster URLs. [Data and media migration steps](docs/DEPLOYMENT.md#move-existing-data-before-the-first-deploy)
+
+From `backend/`, with the virtual environment active, apply the migrations and start FastAPI.
 
 ```bash
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Public registration creates attendee accounts. For local organizer setup, register a test account first, then have an authorized database administrator set its role using a parameterized update in the development database. Sign in through the Admin tab and complete the organizer profile. Existing event accents including NVIDIA GTC, Q2B, NeurIPS, and IEEE QCE are applied by event code or name. See [the event pass design notes](event-pass-ui-3d-spec.md).
-
 ## Start the frontend
 
-In a second terminal:
+Open a second terminal at the repository root.
 
 ```bash
 cd frontend
@@ -49,13 +57,25 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The development server proxies `/api` and `/media` to `http://127.0.0.1:8000`. Copy `.env.example` to `.env` to set a different `EVENTIDE_API_TARGET`. Ticket prices and demo checkout display the stored amounts in Indian rupees.
+Open the URL printed by Vite. The development server forwards `/api` and `/media` to `http://127.0.0.1:8000`. To point Vite at a different backend, copy `frontend/.env.example` to `frontend/.env` and set `EVENTIDE_API_TARGET`.
 
-Organizers can preview fields and an image from a public event page. Review the price, date, and seat availability before saving. Under **Event media**, upload a file or paste a direct public image URL. Both options accept JPEG, PNG, and WebP images up to 5 MB.
+### Set up an organizer
+
+Public registration creates attendee accounts. To set up a local organizer, register a test account and have a database administrator set its Eventide role to `admin` in the development database. Sign in through the **Admin** tab and complete the organizer profile. [Organizer setup instructions](docs/DEPLOYMENT.md#set-up-the-first-organizer)
+
+### Event posters
+
+Organizers can preview event details and a poster from a public event page. Review the price, date, and seat availability before saving. Under **Event media**, upload a file or paste a direct public image URL. Both options accept JPEG, PNG, and WebP images up to 5 MiB.
+
+The frontend matches NVIDIA GTC, Q2B, NeurIPS, and IEEE QCE accents by event code or name.
+
+Neon stores each event's poster URL. FastAPI saves the image in the `events/` subdirectory of `MEDIA_DIRECTORY` and serves it at `/media/events/<filename>`. Back up the media directory alongside the database. If a poster goes missing, restore the matching file from backup or edit the event in the organizer portal and upload the poster again.
 
 ## Quality checks
 
-Run frontend checks from `frontend/`:
+### Frontend checks
+
+Run these commands from `frontend/`.
 
 ```bash
 npm run lint
@@ -65,7 +85,9 @@ npm test
 npm run build
 ```
 
-Run backend tests from `backend/` with its virtual environment active:
+### Backend tests
+
+Run the test suite from `backend/` with its virtual environment active.
 
 ```bash
 python -m pytest
@@ -73,7 +95,11 @@ python -m pytest
 
 To include the concurrent booking and cancellation test, set `EVENTIDE_TEST_POSTGRES_URL` to a **disposable test database**. The test creates its own uniquely named schema and removes it after the run.
 
-The browser suite builds the frontend, starts a loopback-only FastAPI server with synthetic users and events, and writes screenshots and JSON results to `frontend/test-results/browser/`. It uses the backend environment at `backend/.venv` by default. Set `EVENTIDE_TEST_PYTHON` to a different Python executable with the backend dependencies when needed.
+### Browser checks
+
+The browser suite builds the frontend, starts a local FastAPI server with synthetic users and events, and writes screenshots and JSON results to `frontend/test-results/browser/`. It uses `backend/.venv/bin/python` by default. Set `EVENTIDE_TEST_PYTHON` to a different Python executable with the backend dependencies when needed.
+
+Run these commands from the repository root.
 
 ```bash
 cd frontend
@@ -85,7 +111,9 @@ To use installed Google Chrome, run `EVENTIDE_BROWSER_CHANNEL=chrome npm run tes
 
 ## Production build
 
-Run `npm ci` and `npm run build` in `frontend/`. Serve `frontend/dist/` over HTTPS. Route `/api/` and `/media/` to FastAPI on the same origin, and route client pages such as `/user/tickets` and `/admin/home` to `index.html`. Apply the Alembic migrations to the production database before starting the API. Keep backend secrets out of frontend environment variables.
+Run `npm ci` and `npm run build` in `frontend/`. Serve `frontend/dist/` over HTTPS. Route `/api/` and `/media/` to FastAPI on the same origin, and route client pages such as `/user/tickets` and `/admin/home` to `index.html`. Apply the Alembic migrations to the production database before starting the API. Store the database URLs and JWT secret in the backend environment.
+
+On a paid Render service, keep uploaded posters on a persistent disk and set `MEDIA_DIRECTORY` to its mount path. Render Free clears uploaded files when the service restarts, redeploys, or spins down. [Render and Vercel deployment guide](docs/DEPLOYMENT.md) · [Render Free filesystem limits](https://render.com/docs/free#local-files-lost-on-redeploy)
 
 ## Project structure
 
@@ -106,11 +134,14 @@ backend/
   app/schemas/          Pydantic request and response models
   migrations/           Alembic versions
   tests/                Unit, API, and PostgreSQL verification
-docs/                   Architecture, coding standards, UX audit, refactoring report
+docs/                   Deployment, architecture, coding standards, UX audit, refactoring report
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [coding standards](docs/CODING_STANDARDS.md), [UI and UX audit](docs/UI_UX_AUDIT.md), and [refactoring report](docs/REFACTORING_REPORT.md).
+- [Architecture](docs/ARCHITECTURE.md)
+- [Coding standards](docs/CODING_STANDARDS.md)
+- [UI and UX audit](docs/UI_UX_AUDIT.md)
+- [Refactoring report](docs/REFACTORING_REPORT.md)
 
 ## My AI Usage
 
-GitHub Copilot helped draft the original API, data model, authentication code, and tests. Codex assisted with the Eventide refactor, regression tests, browser verification, and documentation. For the assignment submission, review and personalize this disclosure and save exported chat history under `prompts/` as required by [the kata brief](Event%20Ticket%20Booking%20System.md).
+GitHub Copilot helped draft the original API, data model, authentication code, and tests. Codex assisted with the Eventide refactor, regression tests, browser verification, and documentation. For the assignment submission, review and personalize this disclosure and save exported chat history under `prompts/`.
