@@ -55,7 +55,7 @@ def client(tmp_path) -> Iterator[TestClient]:
     settings = Settings(
         database_url="sqlite+pysqlite:///:memory:",
         jwt_secret_key="test-only-secret-key-with-at-least-32-characters",
-        media_directory=tmp_path,
+        media_directory=tmp_path / "media",
     )
     app = create_app(settings=settings, session_factory=test_session_factory)
 
