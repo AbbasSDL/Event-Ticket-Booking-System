@@ -183,8 +183,8 @@ describe('homepage authentication', () => {
           id: 1,
           email: 'new-user@example.com',
           full_name: 'New User',
-          phone_number: '+1 555 0100',
-          gender: 'Prefer not to say',
+          phone_number: '+919876543210',
+          gender: 'Other',
           address: '100 Event Street',
           role: 'user',
           created_at: '2026-12-11T00:00:00Z',
@@ -198,11 +198,13 @@ describe('homepage authentication', () => {
     fireEvent.change(screen.getByLabelText('Full name'), {
       target: { value: 'New User' },
     })
-    fireEvent.change(screen.getByLabelText('Phone number'), {
-      target: { value: '+1 555 0100' },
-    })
-    fireEvent.change(screen.getByLabelText('Gender (optional)'), {
-      target: { value: 'Prefer not to say' },
+    const phone = screen.getByLabelText('Phone number')
+    expect(phone).toHaveAttribute('maxlength', '10')
+    fireEvent.change(phone, { target: { value: '98765432100' } })
+    expect(phone).toHaveValue('')
+    fireEvent.change(phone, { target: { value: '+91 98765-43210' } })
+    fireEvent.change(screen.getByRole('combobox', { name: /^Gender\b/ }), {
+      target: { value: 'Other' },
     })
     fireEvent.change(screen.getByLabelText('Address (optional)'), {
       target: { value: '100 Event Street' },
@@ -226,8 +228,8 @@ describe('homepage authentication', () => {
           email: 'new-user@example.com',
           password: 'correct-horse-battery',
           full_name: 'New User',
-          phone_number: '+1 555 0100',
-          gender: 'Prefer not to say',
+          phone_number: '+919876543210',
+          gender: 'Other',
           address: '100 Event Street',
         }),
       }),

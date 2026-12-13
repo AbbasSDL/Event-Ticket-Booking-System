@@ -81,12 +81,14 @@ export default function EventEditor({ editor }: { editor: Editor }) {
             id="seats_available"
             inputMode="numeric"
             label="Seats available"
-            min={0}
             name="seats_available"
-            onChange={(input) => changeField('seats_available', input.target.value)}
+            onChange={({ currentTarget }) => {
+              if (!currentTarget.validity.patternMismatch)
+                changeField('seats_available', currentTarget.value)
+            }}
+            pattern={event ? '[0-9]+' : '[0-9]*[1-9][0-9]*'}
             required
-            step={1}
-            type="number"
+            type="text"
             value={draft.seats_available}
           />
           {newSeatCount !== null && (

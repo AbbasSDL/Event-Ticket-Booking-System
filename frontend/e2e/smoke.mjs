@@ -82,11 +82,34 @@ async function userJourney(browser, baseURL, audits) {
   await page.getByRole('heading', { name: 'User sign in' }).waitFor()
 
   await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await audit(page, 'registration, light', audits)
   const email = 'browser-attendee@example.com'
   await page.getByLabel('Full name', { exact: true }).fill('Browser Attendee')
-  await page.getByLabel('Phone number', { exact: true }).fill('5550102468')
+  const phone = page.getByLabel('Phone number', { exact: true })
+  await page.getByText('+91', { exact: true }).waitFor()
+  await phone.fill('5123456789')
+  await phone.press('0')
+  assert.equal(await phone.inputValue(), '5123456789')
+  const gender = page.getByRole('combobox', { name: 'Gender (optional)' })
+  const choices = await gender.locator('option[value]:not([value=""])').allTextContents()
+  assert.deepEqual(choices, ['Male', 'Female', 'Other'])
+  await gender.selectOption('Other')
   await page.getByLabel('Email address', { exact: true }).fill(email)
-  await page.locator('input[name="password"]').fill(password)
+  const passwordField = page.locator('input[name="password"]')
+  await passwordField.fill('Password123456789!')
+  await page.getByRole('button', { name: 'Create your account', exact: true }).click()
+  await page.getByText('Choose a less predictable password or use a passphrase.').waitFor()
+  assert.equal(await phone.getAttribute('aria-invalid'), 'true')
+  await phone.evaluate((input) => {
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/plain', '+91 98765-02468')
+    input.select()
+    input.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }),
+    )
+  })
+  assert.equal(await phone.inputValue(), '9876502468')
+  await passwordField.fill(password)
   await page.getByRole('button', { name: 'Show password' }).click()
   assert.equal(await page.locator('input[name="password"]').getAttribute('type'), 'text')
   await page.getByRole('button', { name: 'Hide password' }).click()
@@ -101,6 +124,10 @@ async function userJourney(browser, baseURL, audits) {
   await page.getByRole('button', { name: 'Try again' }).click()
   await events.getByRole('heading', { name: 'Technology Night' }).waitFor()
   await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.locator('html.dark').waitFor({ state: 'attached' })
+  await page.getByRole('link', { name: 'Discover', exact: true }).evaluate(async (link) => {
+    await Promise.all(link.getAnimations().map((animation) => animation.finished))
+  })
   await audit(page, 'event discovery, dark', audits)
   await page.getByRole('button', { name: 'Quantum', exact: true }).click()
   await events.getByRole('heading', { name: 'Quantum Futures' }).waitFor()
@@ -152,6 +179,7 @@ async function userJourney(browser, baseURL, audits) {
   await submit.click()
   await page.getByRole('button', { name: 'View My Tickets' }).click()
   await page.getByRole('heading', { name: 'My Tickets' }).waitFor()
+  await page.getByText('Total ₹2,469.00', { exact: true }).waitFor()
   await page.getByText('Demo payment: UPI').waitFor()
   assert.match(page.url(), /\/user\/tickets$/)
 
@@ -173,6 +201,7 @@ async function userJourney(browser, baseURL, audits) {
 
   await page.getByRole('link', { name: 'User Account' }).click()
   await page.getByRole('button', { name: 'Edit profile' }).click()
+  assert.equal(await gender.inputValue(), 'Other')
   await page.getByLabel('Full name', { exact: true }).fill('Browser Attendee Updated')
   await page.getByRole('button', { name: 'Save profile' }).click()
   await page.getByText('Browser Attendee Updated').waitFor()
@@ -232,7 +261,12 @@ async function adminJourney(browser, baseURL, audits, scratch) {
     await page.getByLabel('Event name', { exact: true }).inputValue(),
     'Browser Verification Conference',
   )
-  await page.getByLabel('Seats available', { exact: true }).fill('25')
+  const seats = page.getByLabel('Seats available', { exact: true })
+  for (const invalidCount of ['2.5', '0', '-1']) {
+    await seats.fill(invalidCount)
+    assert.equal(await seats.inputValue(), '')
+  }
+  await seats.fill('25')
   await page.getByLabel('Image URL', { exact: true }).fill('https://events.example.com/poster.png')
   await page.getByRole('button', { name: 'Create event', exact: true }).click()
   await page.getByText('Event created.', { exact: true }).waitFor()

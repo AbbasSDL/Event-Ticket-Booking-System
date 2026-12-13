@@ -8,6 +8,7 @@ import {
   type ProfileErrors,
 } from '../profile/profileForm'
 import AuthCredentialsFields from './AuthCredentialsFields'
+import { newPasswordError } from './passwordPolicy'
 import type { AuthCredentials, RegisterInput } from './types'
 
 interface RegistrationFormProps {
@@ -31,17 +32,21 @@ export default function RegistrationForm({
   })
   const [profile, setProfile] = useState(EMPTY_PROFILE)
   const [errors, setErrors] = useState<ProfileErrors>({})
+  const [passwordError, setPasswordError] = useState('')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
     const validation = validateProfile(profile, true)
+    const passwordValidation = newPasswordError(credentials.password)
+    const profileInput = toProfileInput(profile)
     setErrors(validation)
-    if (Object.keys(validation).length) {
+    setPasswordError(passwordValidation)
+    if (Object.keys(validation).length || passwordValidation || !profileInput.phone_number) {
       onInvalid()
       return
     }
-    onSubmit({ ...credentials, ...toProfileInput(profile), phone_number: profile.phone.trim() })
+    onSubmit({ ...credentials, ...profileInput, phone_number: profileInput.phone_number })
   }
 
   return (
@@ -59,7 +64,11 @@ export default function RegistrationForm({
           values={profile}
         />
         <AuthCredentialsFields
-          onChange={(field, value) => setCredentials((current) => ({ ...current, [field]: value }))}
+          onChange={(field, value) => {
+            setCredentials((current) => ({ ...current, [field]: value }))
+            if (field === 'password') setPasswordError('')
+          }}
+          passwordError={passwordError}
           registering
           values={credentials}
         />

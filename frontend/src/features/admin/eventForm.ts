@@ -1,4 +1,4 @@
-import { toLocalDateTime } from '../../utils/format'
+import { formatMoney, toLocalDateTime } from '../../utils/format'
 import type { EventImportPreview, EventInput, EventItem } from '../events/types'
 
 export type EventDraft = Omit<EventInput, 'seats_available'> & { seats_available: string }
@@ -24,6 +24,7 @@ export const EVENT_TEXT_FIELDS = [
 ] as const
 
 const MAX_EVENT_SEATS = 2_147_483_647
+const MAX_TICKET_PRICE = 99_999_999.99
 
 export function toEventDraft(event: EventItem): EventDraft {
   return {
@@ -37,7 +38,7 @@ export function toEventDraft(event: EventItem): EventDraft {
   }
 }
 
-export function validateEvent(draft: EventDraft): EventValidation {
+export function validateEvent(draft: EventDraft, editing = false): EventValidation {
   const errors: EventFormErrors = {}
   for (const field of EVENT_TEXT_FIELDS) {
     const value = draft[field.name].trim()
@@ -48,16 +49,18 @@ export function validateEvent(draft: EventDraft): EventValidation {
   const date = new Date(draft.starts_at)
   if (!Number.isFinite(date.getTime())) errors.starts_at = 'Enter a valid start date and time.'
   const price = draft.ticket_price.trim()
-  if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(price) || Number(price) > 99_999_999.99) {
-    errors.ticket_price = 'Enter a price from 0 to 99,999,999.99 with up to two decimal places.'
+  if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(price) || Number(price) > MAX_TICKET_PRICE) {
+    errors.ticket_price = `Enter a price from ${formatMoney(0)} to ${formatMoney(MAX_TICKET_PRICE)} with up to two decimal places.`
   }
   const seats = Number(draft.seats_available)
+  const minimumSeats = editing ? 0 : 1
   if (
     !/^\d+$/.test(draft.seats_available) ||
     !Number.isSafeInteger(seats) ||
+    seats < minimumSeats ||
     seats > MAX_EVENT_SEATS
   ) {
-    errors.seats_available = 'Enter a whole number of available seats, starting at 0.'
+    errors.seats_available = `Enter a whole number of available seats from ${minimumSeats} to ${MAX_EVENT_SEATS.toLocaleString('en-IN')}.`
   }
   if (Object.keys(errors).length) return { valid: false, errors }
 

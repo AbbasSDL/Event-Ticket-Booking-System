@@ -15,7 +15,7 @@ def register_user(client, email: str) -> dict[str, str]:
             "email": email,
             "password": "correct-horse-battery",
             "full_name": "Test User",
-            "phone_number": "+1 555 0100",
+            "phone_number": "9876543210",
         },
     )
     assert response.status_code == 201
@@ -165,6 +165,26 @@ def test_admin_can_create_event_and_duplicate_code_is_rejected(client):
     assert created.json()["ticket_price"] == "45.00"
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"] == "An event with this code already exists"
+
+
+def test_new_events_require_positive_integer_seats_and_existing_events_can_be_sold_out(client):
+    headers = register_admin(client)
+
+    for seats in (0, -1, 1.0, 1.5, True, "3", 2_147_483_648):
+        response = client.post(
+            "/api/events", headers=headers, json=event_payload(seats_available=seats)
+        )
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"] == ["body", "seats_available"]
+
+    created = client.post("/api/events", headers=headers, json=event_payload(seats_available=1))
+    assert created.status_code == 201
+    path = f"/api/events/{created.json()['id']}"
+    invalid = client.put(path, headers=headers, json=event_payload(seats_available=1.0))
+    assert invalid.status_code == 422
+    sold_out = client.put(path, headers=headers, json=event_payload(seats_available=0))
+    assert sold_out.status_code == 200
+    assert sold_out.json()["seats_available"] == 0
 
 
 def test_list_and_search_return_only_upcoming_matching_events(client):

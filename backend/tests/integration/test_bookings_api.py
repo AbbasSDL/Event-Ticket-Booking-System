@@ -15,7 +15,7 @@ def register_user(client, email: str, *, admin: bool = False) -> dict[str, str]:
             "email": email,
             "password": "correct-horse-battery",
             "full_name": "Test User",
-            "phone_number": "+1 555 0100",
+            "phone_number": "9876543210",
         },
     )
     if admin:

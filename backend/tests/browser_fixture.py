@@ -87,7 +87,7 @@ with Session(app.state.engine) as db:
         user = User(
             email="viewer@example.com",
             full_name="Demo Viewer",
-            phone_number="5550101234",
+            phone_number="+919876501234",
             password_hash=password_hash,
             role="user",
         )

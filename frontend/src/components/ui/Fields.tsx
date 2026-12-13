@@ -44,7 +44,8 @@ type FieldOptions = Omit<FieldProps, 'children'> & {
   density?: keyof typeof SIZES
 }
 
-type InputFieldProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'size'> & FieldOptions
+type InputFieldProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'size'> &
+  FieldOptions & { leadingText?: string }
 
 export function InputField({
   id,
@@ -52,20 +53,37 @@ export function InputField({
   required,
   optional,
   error,
+  leadingText,
   density = 'regular',
   className = '',
   ...props
 }: InputFieldProps) {
+  const input = (
+    <input
+      {...props}
+      aria-describedby={error ? `${id}-error` : props['aria-describedby']}
+      aria-invalid={error ? true : undefined}
+      className={`${INPUT_STYLE} ${SIZES[density]} ${leadingText ? 'pl-14' : ''} ${className}`}
+      id={id}
+      required={required}
+    />
+  )
+
   return (
     <Field error={error} id={id} label={label} optional={optional} required={required}>
-      <input
-        {...props}
-        aria-describedby={error ? `${id}-error` : props['aria-describedby']}
-        aria-invalid={error ? true : undefined}
-        className={`${INPUT_STYLE} ${SIZES[density]} ${className}`}
-        id={id}
-        required={required}
-      />
+      {leadingText ? (
+        <div className="relative isolate">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-4 z-10 flex items-center text-sm font-medium text-ink-muted"
+          >
+            {leadingText}
+          </span>
+          {input}
+        </div>
+      ) : (
+        input
+      )}
     </Field>
   )
 }

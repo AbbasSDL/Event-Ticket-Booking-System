@@ -87,7 +87,7 @@ The [UI and UX audit](UI_UX_AUDIT.md) records each issue, its priority and impac
 
 Before/after captures use matching synthetic fixtures. The 11 states are user login, registration, discovery, checkout, My Tickets, user profile, profile edit, admin login, admin profile setup, admin event management, and event editing. Each was captured in light and dark themes at 390px and 1440px. The same states were checked at all eight requested widths. The browser run writes evidence to `frontend/test-results/browser/`.
 
-The application retains the original dollar display as the USD default because the brief and stored/API price models contain no verified deployment currency. `VITE_TICKET_CURRENCY=INR` enables Indian rupee formatting for a confirmed INR dataset. Existing prices remain as stored. The audit’s proposed poster cropping and compact organizer layout remain design proposals.
+The application formats stored ticket amounts in Indian rupees. The audit’s proposed poster cropping and compact organizer layout remain design proposals.
 
 ## Security and privacy
 

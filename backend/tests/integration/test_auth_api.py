@@ -4,6 +4,7 @@ import jwt
 import pytest
 from sqlalchemy import select
 
+from app.core.security import hash_password
 from app.models.user import User
 
 
@@ -14,7 +15,7 @@ def test_register_returns_safe_user_and_never_promotes_to_admin(client):
             "email": "attendee@example.com",
             "password": "correct-horse-battery",
             "full_name": "Attendee Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
             "gender": "Prefer not to say",
             "address": "100 Event Street",
         },
@@ -23,7 +24,7 @@ def test_register_returns_safe_user_and_never_promotes_to_admin(client):
     assert response.status_code == 201
     assert response.json()["email"] == "attendee@example.com"
     assert response.json()["full_name"] == "Attendee Example"
-    assert response.json()["phone_number"] == "+1 555 0100"
+    assert response.json()["phone_number"] == "+919876543210"
     assert response.json()["gender"] == "Prefer not to say"
     assert response.json()["address"] == "100 Event Street"
     assert response.json()["role"] == "user"
@@ -38,7 +39,7 @@ def test_register_rejects_admin_role_in_request(client):
             "email": "attacker@example.com",
             "password": "correct-horse-battery",
             "full_name": "Attacker Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
             "role": "admin",
         },
     )
@@ -54,15 +55,18 @@ def test_register_rejects_blank_full_name(client, full_name):
             "email": "attendee@example.com",
             "password": "correct-horse-battery",
             "full_name": full_name,
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
 
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("phone_number", [None, "", "   "])
-def test_register_requires_nonblank_phone_number(client, phone_number):
+@pytest.mark.parametrize(
+    "phone_number",
+    [None, "", "   ", "5123456789", "987654321", "98765432100", "98765a3210", "+1 202-555-0100"],
+)
+def test_register_requires_a_valid_indian_mobile_number(client, phone_number):
     payload = {
         "email": "attendee@example.com",
         "password": "correct-horse-battery",
@@ -74,6 +78,50 @@ def test_register_requires_nonblank_phone_number(client, phone_number):
     response = client.post("/api/auth/register", json=payload)
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("password", "error_type"),
+    [
+        ("Short123", "string_too_short"),
+        ("Password123456789!", "value_error"),
+        ("123456789012345", "value_error"),
+        ("abcabcabcabcabc", "value_error"),
+        ("m" * 129, "string_too_long"),
+    ],
+)
+def test_registration_rejects_predictable_passwords_and_invalid_lengths(client, password, error_type):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "new-user@example.com",
+            "password": password,
+            "full_name": "New User",
+            "phone_number": "9876543210",
+        },
+    )
+
+    assert response.status_code == 422
+    issue = response.json()["detail"][0]
+    assert issue["loc"] == ["body", "password"]
+    assert issue["type"] == error_type
+    assert password not in response.text
+
+
+def test_an_existing_account_can_sign_in_with_its_original_password(client):
+    password = "12341234"
+    with client.app.state.session_factory() as session:
+        session.add(
+            User(email="existing@example.com", password_hash=hash_password(password), role="admin")
+        )
+        session.commit()
+
+    response = client.post(
+        "/api/auth/login", json={"email": "existing@example.com", "password": password}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["role"] == "admin"
 
 
 @pytest.mark.parametrize("email", ["not-an-email", "missing-domain@"])
@@ -88,7 +136,7 @@ def test_auth_rejects_malformed_email(client, endpoint, email):
             "email": email,
             "password": "correct-horse-battery",
             "full_name": "Test User",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
 
@@ -101,7 +149,7 @@ def test_register_rejects_duplicate_email(client):
         "email": "attendee@example.com",
         "password": "correct-horse-battery",
         "full_name": "Attendee Example",
-        "phone_number": "+1 555 0100",
+        "phone_number": "+91 98765-43210",
     }
     assert client.post("/api/auth/register", json=payload).status_code == 201
 
@@ -121,7 +169,7 @@ def test_login_returns_bearer_token_for_valid_credentials(client):
             "email": "attendee@example.com",
             "password": "correct-horse-battery",
             "full_name": "Attendee Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
 
@@ -153,7 +201,7 @@ def test_login_returns_admin_role_for_admin_account(client):
             "email": "admin@example.com",
             "password": "correct-horse-battery",
             "full_name": "Admin Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
     assert registration.status_code == 201
@@ -186,7 +234,7 @@ def test_login_rejects_invalid_password_without_disclosing_account_state(client)
             "email": "attendee@example.com",
             "password": "correct-horse-battery",
             "full_name": "Attendee Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
     response = client.post(
@@ -217,7 +265,7 @@ def test_admin_without_profile_can_complete_profile_after_sign_in(client):
             "email": "admin@example.com",
             "password": "correct-horse-battery",
             "full_name": "Temporary Name",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
     assert registration.status_code == 201
@@ -247,7 +295,7 @@ def test_admin_without_profile_can_complete_profile_after_sign_in(client):
         headers=headers,
         json={
             "full_name": "Admin Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
             "gender": "Prefer not to say",
             "address": "100 Event Street",
         },
@@ -258,7 +306,7 @@ def test_admin_without_profile_can_complete_profile_after_sign_in(client):
         "id": 1,
         "email": "admin@example.com",
         "full_name": "Admin Example",
-        "phone_number": "+1 555 0100",
+        "phone_number": "+919876543210",
         "gender": "Prefer not to say",
         "address": "100 Event Street",
         "role": "admin",
@@ -282,7 +330,7 @@ def test_user_can_read_and_update_their_profile(client):
             "email": "user@example.com",
             "password": "correct-horse-battery",
             "full_name": "User Example",
-            "phone_number": "+1 555 0100",
+            "phone_number": "+91 98765-43210",
         },
     )
     assert registration.status_code == 201
@@ -303,7 +351,7 @@ def test_user_can_read_and_update_their_profile(client):
         headers=headers,
         json={
             "full_name": "Updated User",
-            "phone_number": "+1 555 0199",
+            "phone_number": "+91 87654-32109",
             "gender": "Prefer not to say",
             "address": "200 Event Street",
         },
@@ -313,15 +361,21 @@ def test_user_can_read_and_update_their_profile(client):
         headers=headers,
         json={"full_name": "Updated User", "phone_number": "   "},
     )
+    invalid_phone = client.put(
+        "/api/auth/profile",
+        headers=headers,
+        json={"full_name": "Updated User", "phone_number": "5876543210"},
+    )
 
     assert profile.status_code == 200
     assert profile.json()["full_name"] == "User Example"
     assert updated.status_code == 200
     assert updated.json()["full_name"] == "Updated User"
-    assert updated.json()["phone_number"] == "+1 555 0199"
+    assert updated.json()["phone_number"] == "+918765432109"
     assert updated.json()["gender"] == "Prefer not to say"
     assert updated.json()["address"] == "200 Event Street"
     assert missing_phone.status_code == 422
+    assert invalid_phone.status_code == 422
 
 
 def test_profile_update_requires_authentication(client):
@@ -338,7 +392,7 @@ def test_login_duration_matches_token_claims_and_is_not_cached(client):
         "email": "lifetime@example.com",
         "password": "test-password-123",
         "full_name": "Test Attendee",
-        "phone_number": "5550100",
+        "phone_number": "9876543210",
     }
     assert client.post("/api/auth/register", json=payload).status_code == 201
     before_login = int(datetime.now(UTC).timestamp())
