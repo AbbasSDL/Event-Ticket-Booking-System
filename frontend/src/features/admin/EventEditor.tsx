@@ -1,5 +1,6 @@
 import Button from '../../components/ui/Button'
 import { InputField } from '../../components/ui/Fields'
+import { ticketCurrency } from '../../utils/format'
 import EventImageField from './EventImageField'
 import EventImportFields from './EventImportFields'
 import { EVENT_TEXT_FIELDS } from './eventForm'
@@ -65,7 +66,7 @@ export default function EventEditor({ editor }: { editor: Editor }) {
             error={errors.ticket_price}
             id="ticket_price"
             inputMode="decimal"
-            label="Ticket price"
+            label={`Ticket price (${ticketCurrency})`}
             min={0}
             name="ticket_price"
             onChange={(input) => changeField('ticket_price', input.target.value)}
@@ -101,8 +102,13 @@ export default function EventEditor({ editor }: { editor: Editor }) {
             error={editor.imageError}
             file={editor.file}
             inputKey={editor.inputKey}
+            link={editor.imageLink}
+            linkError={editor.imageLinkError}
+            loadingLink={action === 'preview-image'}
             name={draft.name}
+            onChangeLink={editor.changeImageLink}
             onClear={editor.clearImage}
+            onPreviewLink={editor.previewImageLink}
             onSelect={editor.selectFile}
           />
         </fieldset>

@@ -49,9 +49,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The development server proxies `/api` and `/media` to `http://127.0.0.1:8000`. Copy `.env.example` to `.env` if you need a different `EVENTIDE_API_TARGET` or a confirmed display currency. `VITE_TICKET_CURRENCY` defaults to USD to match the previous display. Set it to INR only for a deployment where the stored amounts are in rupees. The setting changes display formatting and leaves stored amounts intact.
+Open the URL printed by Vite. The development server proxies `/api` and `/media` to `http://127.0.0.1:8000`. Copy `.env.example` to `.env` to set a different `EVENTIDE_API_TARGET` or `VITE_TICKET_CURRENCY`. Ticket prices and demo checkout use INR by default and show the amounts stored in the database.
 
-Organizers can preview fields and an image from a public event link. Review the preview before saving, particularly the price, date, and seat availability. The image endpoint accepts JPEG, PNG, and WebP files up to 5 MB.
+Organizers can preview fields and an image from a public event page. Review the price, date, and seat availability before saving. Under **Event media**, upload a file or paste a direct public image URL. Both options accept JPEG, PNG, and WebP images up to 5 MB.
 
 ## Quality checks
 

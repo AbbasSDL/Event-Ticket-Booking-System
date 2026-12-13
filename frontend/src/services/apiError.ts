@@ -43,6 +43,8 @@ const PUBLIC_ERRORS = new Set([
   'Event images must be 5 MB or smaller.',
   'Upload a JPEG, PNG, or WebP image.',
   'The uploaded file is not a supported image.',
+  'The image could not be downloaded. Check that the link is public and the image is 5 MB or smaller.',
+  'The link must point to a JPEG, PNG, or WebP image.',
   'Enter a valid public event page URL.',
   'Only public HTTP or HTTPS event page links are supported.',
   'Event links must use the standard HTTP or HTTPS port.',
@@ -76,6 +78,7 @@ const FIELD_LABELS = new Map([
   ['ticket_price', 'ticket price'],
   ['seats_available', 'available seats'],
   ['source_url', 'event page link'],
+  ['image_url', 'image URL'],
   ['tickets', 'ticket quantity'],
   ['seats', 'number of seats'],
 ])

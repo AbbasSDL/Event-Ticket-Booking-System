@@ -14,6 +14,7 @@ import {
   deleteEvent,
   importEventPreview,
   listEvents,
+  previewEventImage,
   searchEvents,
   uploadEventImage,
   updateEvent,
@@ -33,6 +34,7 @@ vi.mock('../features/events/api', () => ({
   deleteEvent: vi.fn(),
   importEventPreview: vi.fn(),
   listEvents: vi.fn(),
+  previewEventImage: vi.fn(),
   searchEvents: vi.fn(),
   uploadEventImage: vi.fn(),
   updateEvent: vi.fn(),
@@ -382,7 +384,7 @@ describe('role-specific home pages', () => {
     fireEvent.change(screen.getByLabelText('Starts at'), {
       target: { value: '2030-08-15T18:00' },
     })
-    fireEvent.change(screen.getByLabelText('Ticket price'), {
+    fireEvent.change(screen.getByLabelText('Ticket price (INR)'), {
       target: { value: '30.50' },
     })
     fireEvent.change(screen.getByLabelText('Seats available'), {
@@ -437,7 +439,7 @@ describe('role-specific home pages', () => {
     expect(screen.getByLabelText('Event code')).toHaveValue('SUMMER-CONCERT')
     expect(screen.getByLabelText('Venue')).toHaveValue('City Hall')
     expect(screen.getByLabelText('Category')).toHaveValue('Music')
-    expect(screen.getByLabelText('Ticket price')).toHaveValue(25)
+    expect(screen.getByLabelText('Ticket price (INR)')).toHaveValue(25)
     expect(screen.getByText('Selected: event-image.png')).toBeInTheDocument()
     expect(await screen.findByRole('status')).toHaveTextContent('Event details imported.')
 
@@ -546,7 +548,37 @@ describe('workflow regressions', () => {
     expect(within(dialog).getByText(/1 seat remaining/)).toBeVisible()
     expect(confirm).toBeDisabled()
     expect(within(dialog).getByText('Choose a whole number from 1 to 1.')).toBeVisible()
-    expect(within(dialog).queryByText('$50.00')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('₹50.00')).not.toBeInTheDocument()
+  })
+
+  it('lets an organizer correct and preview an image link before saving', async () => {
+    vi.mocked(previewEventImage)
+      .mockRejectedValueOnce(new Error('The link must point to a JPEG, PNG, or WebP image.'))
+      .mockResolvedValueOnce(new Blob(['image'], { type: 'image/png' }))
+    render(<AdminEventsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Summer Concert' }))
+    const imageLink = screen.getByLabelText('Image URL')
+    fireEvent.change(imageLink, { target: { value: 'https://events.example/summer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(
+      await screen.findByText('The link must point to a JPEG, PNG, or WebP image.'),
+    ).toBeVisible()
+    expect(updateEvent).not.toHaveBeenCalled()
+
+    const url = 'https://events.example/poster.png'
+    fireEvent.change(imageLink, { target: { value: url } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview image' }))
+    expect(await screen.findByText('Selected: event-image.png')).toBeVisible()
+    expect(previewEventImage).toHaveBeenLastCalledWith(url, expect.any(AbortSignal))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() =>
+      expect(uploadEventImage).toHaveBeenCalledWith(
+        sampleEvent.id,
+        expect.objectContaining({ name: 'event-image.png', type: 'image/png' }),
+      ),
+    )
+    expect(previewEventImage).toHaveBeenCalledTimes(2)
   })
 
   it('preserves a saved event and retries only the image after a partial failure', async () => {

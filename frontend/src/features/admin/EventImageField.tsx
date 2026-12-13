@@ -1,4 +1,5 @@
 import Button from '../../components/ui/Button'
+import { InputField } from '../../components/ui/Fields'
 import { EVENT_IMAGE_ACCEPT } from './eventImage'
 
 interface EventImageFieldProps {
@@ -7,6 +8,11 @@ interface EventImageFieldProps {
   name: string
   error: string
   inputKey: number
+  link: string
+  linkError: string
+  loadingLink: boolean
+  onChangeLink: (url: string) => void
+  onPreviewLink: () => void
   onSelect: (file: File | null) => boolean
   onClear: () => void
 }
@@ -17,6 +23,11 @@ export default function EventImageField({
   name,
   error,
   inputKey,
+  link,
+  linkError,
+  loadingLink,
+  onChangeLink,
+  onPreviewLink,
   onSelect,
   onClear,
 }: EventImageFieldProps) {
@@ -30,7 +41,7 @@ export default function EventImageField({
           Event media
         </h3>
         <p className="mt-1 text-xs leading-5 text-ink-muted">
-          Optional. Choose a JPEG, PNG, or WebP image up to 5 MB.
+          Optional. Upload a file or paste a direct link to a JPEG, PNG, or WebP image up to 5 MB.
         </p>
       </div>
       <label className="block text-sm font-medium" htmlFor="event-image">
@@ -53,6 +64,21 @@ export default function EventImageField({
           {error}
         </p>
       )}
+      <InputField
+        autoComplete="url"
+        density="compact"
+        error={linkError}
+        id="event-image-url"
+        label="Image URL"
+        maxLength={2048}
+        onChange={(event) => onChangeLink(event.target.value)}
+        placeholder="https://example.com/poster.jpg"
+        type="url"
+        value={link}
+      />
+      <Button className="px-3 py-1.5 text-xs" disabled={!link.trim()} onClick={onPreviewLink}>
+        {loadingLink ? 'Loading image…' : 'Preview image'}
+      </Button>
       {file && <p className="text-xs wrap-anywhere text-ink-muted">Selected: {file.name}</p>}
       {(file || error) && (
         <Button className="px-3 py-1.5 text-xs" onClick={onClear}>

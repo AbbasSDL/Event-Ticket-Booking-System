@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.models.event import Event
 from app.models.user import User
+from app.services import event_import
 
 
 def register_user(client, email: str) -> dict[str, str]:
@@ -108,6 +109,44 @@ def test_regular_user_cannot_preview_an_event_link(client):
     )
 
     assert response.status_code == 403
+
+
+def test_image_link_preview_downloads_only_supported_images_for_admins(client, monkeypatch):
+    admin_headers = register_admin(client)
+    attendee_headers = register_user(client, "attendee@example.com")
+    url = "https://events.example/poster.png"
+    png = b"\x89PNG\r\n\x1a\nposter"
+    downloads: list[str] = []
+    body = png
+
+    def fetch(link: str, *, max_bytes: int, accept: str):
+        assert max_bytes == 5 * 1024 * 1024
+        assert "image/png" in accept
+        downloads.append(link)
+        return event_import._FetchedResource("image/png", body, link)
+
+    monkeypatch.setattr(event_import, "_fetch_public_resource", fetch)
+
+    denied = client.post(
+        "/api/events/image-preview", headers=attendee_headers, json={"image_url": url}
+    )
+    assert denied.status_code == 403
+    assert downloads == []
+
+    response = client.post(
+        "/api/events/image-preview", headers=admin_headers, json={"image_url": url}
+    )
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "image/png"
+    assert response.content == png
+    assert downloads == [url]
+
+    body = b"<html>Event details</html>"
+    invalid = client.post(
+        "/api/events/image-preview", headers=admin_headers, json={"image_url": url}
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"] == "The link must point to a JPEG, PNG, or WebP image."
 
 
 def test_admin_can_create_event_and_duplicate_code_is_rejected(client):

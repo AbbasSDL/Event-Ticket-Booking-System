@@ -17,6 +17,7 @@ type ApiRequestOptions = RequestBody & {
   timeoutMs?: number
   errorMessage?: string
   headers?: HeadersInit
+  responseType?: 'blob'
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -44,7 +45,7 @@ export async function request(
   }
 
   const headers = new Headers(options.headers)
-  headers.set('Accept', 'application/json')
+  headers.set('Accept', options.responseType === 'blob' ? 'image/*' : 'application/json')
   if (credentials?.token) headers.set('Authorization', `Bearer ${credentials.token}`)
   if (options.json) headers.set('Content-Type', 'application/json')
   if (options.contentType) headers.set('Content-Type', options.contentType)
@@ -66,7 +67,10 @@ export async function request(
       throw new ApiError(SESSION_EXPIRED_MESSAGE, 'http', 401)
     }
 
-    const body = await readBody(response)
+    const body =
+      response.ok && options.responseType === 'blob'
+        ? await response.blob()
+        : await readBody(response)
     signal.throwIfAborted()
     if (credentials && !isCurrentSession(credentials)) {
       throw new DOMException('The session changed.', 'AbortError')

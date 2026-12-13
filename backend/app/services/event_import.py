@@ -211,6 +211,22 @@ def _fetch_public_resource(
     raise EventImportError("The event page has too many redirects.")
 
 
+def download_event_image(url: str) -> tuple[bytes, str]:
+    try:
+        image = _fetch_public_resource(
+            url,
+            max_bytes=MAX_EVENT_IMAGE_BYTES,
+            accept=", ".join(IMAGE_EXTENSIONS),
+        )
+    except EventImportError as error:
+        raise EventImportError(
+            "The image could not be downloaded. Check that the link is public and the image is 5 MB or smaller."
+        ) from error
+    if not matches_image_signature(image.content_type, image.content):
+        raise EventImportError("The link must point to a JPEG, PNG, or WebP image.")
+    return image.content, image.content_type
+
+
 class _EventPageParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -417,18 +433,12 @@ def get_event_import_preview(source_url: str) -> dict[str, object]:
 
     if image_url:
         try:
-            image = _fetch_public_resource(
-                image_url,
-                max_bytes=MAX_EVENT_IMAGE_BYTES,
-                accept=", ".join(IMAGE_EXTENSIONS),
-            )
-            if not matches_image_signature(image.content_type, image.content):
-                raise EventImportError("The page image is not a supported image file.")
-            fields["image_base64"] = base64.b64encode(image.content).decode("ascii")
-            fields["image_media_type"] = image.content_type
+            content, media_type = download_event_image(image_url)
+            fields["image_base64"] = base64.b64encode(content).decode("ascii")
+            fields["image_media_type"] = media_type
         except EventImportError:
             fields["warnings"] = [
-                "Event details were found, but the page image could not be safely imported. You can upload an image manually."
+                "The page image could not be imported. Upload a file or paste a direct image URL."
             ]
     else:
         fields["warnings"] = ["No event image was found on the page."]

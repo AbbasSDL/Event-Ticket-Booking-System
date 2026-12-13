@@ -48,6 +48,10 @@ class EventImportRequest(BaseModel):
     source_url: str = Field(min_length=8, max_length=2048)
 
 
+class EventImageLinkRequest(BaseModel):
+    image_url: str = Field(min_length=8, max_length=2048)
+
+
 class EventImportPreview(BaseModel):
     name: str | None = None
     venue: str | None = None

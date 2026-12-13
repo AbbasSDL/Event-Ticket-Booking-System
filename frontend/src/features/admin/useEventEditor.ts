@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSubmission } from '../../hooks/useSubmission'
 import { ApiError, errorMessage } from '../../services/apiError'
-import { createEvent, importEventPreview, updateEvent, uploadEventImage } from '../events/api'
+import {
+  createEvent,
+  importEventPreview,
+  previewEventImage,
+  updateEvent,
+  uploadEventImage,
+} from '../events/api'
 import type { EventItem } from '../events/types'
 import { applyImport, EMPTY_EVENT, toEventDraft, validateEvent, type EventDraft } from './eventForm'
-import { eventImageError, importedEventImage } from './eventImage'
+import { eventImageError, eventImageFile, importedEventImage } from './eventImage'
 
 interface EventEditorOptions {
   refreshEvents: () => Promise<EventItem[] | undefined>
@@ -21,8 +27,10 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
   const [previewUrl, setPreviewUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [imageError, setImageError] = useState('')
+  const [imageLink, setImageLink] = useState('')
+  const [imageLinkError, setImageLinkError] = useState('')
   const [inputKey, setInputKey] = useState(0)
-  const [action, setAction] = useState<'import' | 'save' | null>(null)
+  const [action, setAction] = useState<'import' | 'preview-image' | 'save' | null>(null)
   const [savedDraft, setSavedDraft] = useState<EventDraft | null>(null)
   const [newSeatCount, setNewSeatCount] = useState<number | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -52,6 +60,8 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
     setSourceError('')
     changeImage(null)
     setImageError('')
+    setImageLink('')
+    setImageLinkError('')
     setInputKey((current) => current + 1)
     setSavedDraft(null)
     setNewSeatCount(null)
@@ -64,9 +74,59 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
 
   function selectFile(candidate: File | null) {
     const error = candidate ? eventImageError(candidate) : ''
+    if (candidate && !error) {
+      setImageLink('')
+      setImageLinkError('')
+    }
     setImageError(error)
     changeImage(error ? null : candidate)
     return !error
+  }
+
+  function clearImage() {
+    selectFile(null)
+    setInputKey((current) => current + 1)
+  }
+
+  function changeImageLink(value: string) {
+    setImageLink(value)
+    setImageLinkError('')
+    if (value.trim() && (file || imageError)) clearImage()
+  }
+
+  async function loadImageLink() {
+    const url = imageLink.trim()
+    if (!/^https?:\/\//i.test(url)) {
+      setImageLinkError('Enter a public image URL starting with https:// or http://.')
+      return null
+    }
+
+    const request = new AbortController()
+    controller.current = request
+    setImageLinkError('')
+    try {
+      const image = await previewEventImage(url, request.signal)
+      const loadedFile = eventImageFile(image, image.type)
+      selectFile(loadedFile)
+      setInputKey((current) => current + 1)
+      return loadedFile
+    } catch (error) {
+      if (!request.signal.aborted) setImageLinkError(errorMessage(error))
+      return null
+    } finally {
+      controller.current = null
+    }
+  }
+
+  function previewImageLink() {
+    void submit(async () => {
+      setAction('preview-image')
+      try {
+        await loadImageLink()
+      } finally {
+        setAction(null)
+      }
+    })
   }
 
   function importLink() {
@@ -117,6 +177,12 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
     void submit(async () => {
       setAction('save')
       try {
+        let imageToUpload = file
+        if (imageLink.trim()) {
+          imageToUpload = await loadImageLink()
+          if (!imageToUpload) return
+        }
+
         let saved = event
         const input =
           event && draft.starts_at === toEventDraft(event).starts_at
@@ -127,11 +193,11 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
         else if (draft !== savedDraft)
           saved = await updateEvent(saved.id, input, saved.seats_available)
 
-        if (file) {
+        if (imageToUpload) {
           setEvent(saved)
           setSavedDraft(draft)
           try {
-            await uploadEventImage(saved.id, file)
+            await uploadEventImage(saved.id, imageToUpload)
           } catch (error) {
             await refreshEvents()
             onFeedback(
@@ -167,6 +233,8 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
     file,
     previewUrl,
     imageError,
+    imageLink,
+    imageLinkError,
     inputKey,
     action,
     isPending,
@@ -174,12 +242,11 @@ export function useEventEditor({ refreshEvents, onFeedback }: EventEditorOptions
     reset,
     save,
     changeField,
+    changeImageLink,
     selectFile,
     importLink,
-    clearImage: () => {
-      selectFile(null)
-      setInputKey((current) => current + 1)
-    },
+    previewImageLink,
+    clearImage,
     changeSourceUrl: (url: string) => {
       setSourceUrl(url)
       setSourceError('')

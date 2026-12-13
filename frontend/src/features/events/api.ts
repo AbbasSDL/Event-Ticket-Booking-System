@@ -106,6 +106,18 @@ export async function importEventPreview(
   return value
 }
 
+export async function previewEventImage(imageUrl: string, signal?: AbortSignal): Promise<Blob> {
+  const body = await request('/api/events/image-preview', {
+    method: 'POST',
+    json: { image_url: imageUrl },
+    signal,
+    timeoutMs: 30_000,
+    responseType: 'blob',
+  })
+  if (!(body instanceof Blob)) invalidResponse('an invalid event image')
+  return body
+}
+
 export async function uploadEventImage(eventId: number, image: File): Promise<EventItem> {
   return parseEvent(
     await request(`/api/events/${eventId}/image`, {
