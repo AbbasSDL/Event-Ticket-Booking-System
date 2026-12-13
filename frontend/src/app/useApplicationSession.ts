@@ -1,13 +1,17 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { LoginResponse } from '../features/auth/types'
 import {
   AUTHENTICATION_EXPIRED_EVENT,
   clearSession,
   completeProfile,
   expireSession,
+  EXPIRED_SESSION_SNAPSHOT,
+  getSessionSnapshot,
+  migrateLegacySession,
   readSession,
   saveSession,
   SESSION_EXPIRED_MESSAGE,
+  subscribeToSession,
 } from '../services/session'
 import {
   ADMIN_HOME,
@@ -21,30 +25,31 @@ import {
 } from './navigation'
 
 export function useApplicationSession() {
-  const [session, setSession] = useState(readSession)
-  const [message, setMessage] = useState('')
+  const snapshot = useSyncExternalStore(subscribeToSession, getSessionSnapshot)
+  const session = useMemo(() => readSession(snapshot), [snapshot])
+  const message = snapshot === EXPIRED_SESSION_SNAPSHOT ? SESSION_EXPIRED_MESSAGE : ''
 
   useLayoutEffect(() => {
     function handleExpired() {
-      setSession(null)
-      setMessage(SESSION_EXPIRED_MESSAGE)
       navigate(loginPath(portalForPath(window.location.pathname)), true)
     }
+
     window.addEventListener(AUTHENTICATION_EXPIRED_EVENT, handleExpired)
+    migrateLegacySession()
     return () => window.removeEventListener(AUTHENTICATION_EXPIRED_EVENT, handleExpired)
   }, [])
 
   useLayoutEffect(() => {
-    const expiresAt = session?.expiresAt
-    if (!expiresAt) return
+    if (!session?.expiresAt) return
+    const { id, expiresAt } = session
     let timer: number | undefined
 
-    function checkExpiration() {
+    const checkExpiration = () => {
       window.clearTimeout(timer)
-      if (!expiresAt) return
       const remaining = expiresAt - Date.now()
-      if (remaining <= 0) expireSession()
-      else timer = window.setTimeout(checkExpiration, Math.min(remaining, 2_147_483_647))
+      if (remaining > 0)
+        timer = window.setTimeout(checkExpiration, Math.min(remaining, 2_147_483_647))
+      else if (readSession()?.id === id) expireSession()
     }
 
     checkExpiration()
@@ -57,8 +62,6 @@ export function useApplicationSession() {
 
   function signIn(result: LoginResponse) {
     const next = saveSession(result)
-    setMessage('')
-    setSession(next)
 
     const path = routePath(window.location.pathname)
     if (next.role === 'admin') navigate(next.profileComplete ? ADMIN_HOME : ADMIN_PROFILE, true)
@@ -66,14 +69,11 @@ export function useApplicationSession() {
   }
 
   function finishAdminProfile() {
-    setSession(completeProfile())
-    navigate(ADMIN_HOME, true)
+    if (session && completeProfile(session.id)) navigate(ADMIN_HOME, true)
   }
 
   function signOut() {
     clearSession()
-    setMessage('')
-    setSession(null)
     navigate('/', true)
   }
 

@@ -79,12 +79,13 @@ export default function BookingCheckout({
             id="ticket-quantity"
             inputMode="numeric"
             label="Number of tickets"
-            max={event.seats_available}
-            min={1}
-            onChange={(input) => onChange({ quantity: input.target.value })}
+            onChange={({ currentTarget }) => {
+              if (!currentTarget.validity.patternMismatch)
+                onChange({ quantity: currentTarget.value })
+            }}
+            pattern="[0-9]*[1-9][0-9]*"
             required
-            step={1}
-            type="number"
+            type="text"
             value={quantity}
           />
           <SelectField

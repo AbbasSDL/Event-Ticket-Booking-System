@@ -2,11 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_EVENT, validateEvent } from '../features/admin/eventForm'
 import { checkoutQuote } from '../features/bookings/checkoutQuote'
 import { EMPTY_PROFILE, toProfileInput, validateProfile } from '../features/profile/profileForm'
-import { clearSession, completeProfile, readSession, saveSession } from '../services/session'
+import {
+  clearSession,
+  completeProfile,
+  migrateLegacySession,
+  readSession,
+  saveSession,
+} from '../services/session'
 import { formatDateTime, formatMoney, toLocalDateTime } from '../utils/format'
 
 afterEach(() => {
-  clearSession()
+  localStorage.clear()
+  sessionStorage.clear()
   vi.useRealTimers()
   vi.unstubAllEnvs()
 })
@@ -72,24 +79,36 @@ describe('form validation', () => {
 it('uses the API lifetime for sign-in and preserves a pre-refactor session', () => {
   sessionStorage.setItem('access_token', 'legacy-demo-session')
   sessionStorage.setItem('account_role', 'admin')
-  expect(readSession()).toEqual({ expiresAt: null, profileComplete: false, role: 'admin' })
+  migrateLegacySession()
+  expect(readSession()).toMatchObject({
+    expiresAt: null,
+    profileComplete: false,
+    role: 'admin',
+    token: 'legacy-demo-session',
+  })
+  expect(sessionStorage.getItem('access_token')).toBeNull()
 
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2030-01-01T00:00:00Z'))
-  expect(
-    saveSession({
-      access_token: 'new-demo-session',
-      token_type: 'bearer',
-      expires_in: 60,
-      role: 'admin',
-      profile_complete: false,
-    }),
-  ).toEqual({
+  const session = saveSession({
+    access_token: 'new-demo-session',
+    token_type: 'bearer',
+    expires_in: 60,
+    role: 'admin',
+    profile_complete: false,
+  })
+  expect(session).toMatchObject({
     expiresAt: Date.parse('2030-01-01T00:01:00Z'),
     profileComplete: false,
     role: 'admin',
   })
-  expect(completeProfile()?.profileComplete).toBe(true)
+  expect(completeProfile(session.id)?.profileComplete).toBe(true)
+})
+
+it('keeps an older tab signed out when it upgrades after logout', () => {
+  sessionStorage.setItem('access_token', 'legacy-demo-session')
+  sessionStorage.setItem('account_role', 'user')
   clearSession()
+  migrateLegacySession()
   expect(readSession()).toBeNull()
 })
