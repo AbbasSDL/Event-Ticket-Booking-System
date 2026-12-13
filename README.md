@@ -144,4 +144,38 @@ docs/                   Deployment, architecture, coding standards, UX audit, re
 
 ## My AI Usage
 
-GitHub Copilot helped draft the original API, data model, authentication code, and tests. Codex assisted with the Eventide refactor, regression tests, browser verification, and documentation. For the assignment submission, review and personalize this disclosure and save exported chat history under `prompts/`.
+### AI Tools Used
+
+I used GitHub Copilot and OpenAI Codex extensively. Copilot helped draft the
+original API, database models, authentication code, and tests. Codex assisted
+with refactoring, debugging, regression tests, browser checks, and documentation.
+
+### How I Used AI During Development
+
+I used AI to explore implementation choices, draft code, improve the React
+frontend and FastAPI backend, and clarify setup and deployment instructions.
+
+### AI-Assisted Development Workflow
+
+When an event poster failed to load, I shared the image path and explained my
+Neon setup. Codex reproduced the error, fixed the media directory setup, and
+added a regression check.
+
+### Testing and Validation of AI-Generated Code
+
+Vitest and pytest cover UI behavior, API permissions, and booking rules,
+including whether cancellation restores seats only once. Playwright exercises
+attendee and organizer workflows, and axe scans selected views for accessibility
+issues.
+
+### My Responsibility and Technical Ownership
+
+I am responsible for explaining and maintaining the code I submit. For checkout,
+that includes explaining how the backend verifies the price and availability
+before saving the booking and updating the seat count together.
+
+### Reflection on AI-Assisted Development
+
+AI helped me draft code and investigate problems faster. The poster issue
+showed me the value of reproducing a failure and using a regression test to
+verify the fix.
