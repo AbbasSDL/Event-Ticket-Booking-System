@@ -74,25 +74,7 @@ The demo keeps users, events, and bookings in PostgreSQL. Render Free discards u
 
 ## 3. Deploy the React frontend on Vercel
 
-Create `frontend/vercel.json` with the configuration below. Replace `https://eventide-api.onrender.com` in both destinations with the actual Render HTTPS origin, without a trailing slash. Commit the file and push it to the branch Vercel will deploy. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites) · [Vite SPA routing on Vercel](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas)
-
-```json
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://eventide-api.onrender.com/api/:path*"
-    },
-    {
-      "source": "/media/:path*",
-      "destination": "https://eventide-api.onrender.com/media/:path*"
-    },
-    { "source": "/user/:path*", "destination": "/index.html" },
-    { "source": "/admin/:path*", "destination": "/index.html" }
-  ]
-}
-```
+The repository includes [`frontend/vercel.json`](../frontend/vercel.json) with rewrites for the deployed Render service. If you deploy your own Render service, update the HTTPS origin in both external destinations and keep the `/api/:path*` and `/media/:path*` prefixes. Deploy the revision containing that configuration. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites) · [Vite SPA routing on Vercel](https://vercel.com/docs/frameworks/frontend/vite#using-vite-to-make-spas)
 
 The browser calls `/api` and `/media` on its own Vercel origin. Vercel forwards those requests to Render and serves `index.html` for direct navigation or refresh on client routes such as `/user/tickets` and `/admin/login`. The root page and built assets are served from `dist/`. FastAPI sends `Cache-Control: no-store` on `/api/` routes. Preserve that header’s behavior when configuring Vercel caching. [Vercel caching for external rewrites](https://vercel.com/docs/routing/rewrites#caching-rewrites-to-external-origins)
 
@@ -114,19 +96,20 @@ Deploy and copy the stable production domain shown by Vercel. Previews built wit
 
 ## 4. Verify the live deployment
 
-Substitute your actual Render and Vercel origins and run these requests.
+Run these requests. Substitute your Render and Vercel origins if you deploy to different domains.
 
 ```bash
-EVENTIDE_RENDER_ORIGIN='https://eventide-api.onrender.com'
-EVENTIDE_WEB_ORIGIN='https://eventide-web.vercel.app'
+EVENTIDE_RENDER_ORIGIN='https://event-ticket-booking-system-3gno.onrender.com'
+EVENTIDE_WEB_ORIGIN='https://event-ticket-booking-system-phi-three.vercel.app'
 
 curl -sS -D - -o /dev/null "$EVENTIDE_RENDER_ORIGIN/openapi.json"
+curl -sS -i --json '{}' "$EVENTIDE_WEB_ORIGIN/api/auth/login"
 curl -sS -i "$EVENTIDE_WEB_ORIGIN/api/auth/profile"
 curl -sS -D - -o /dev/null "$EVENTIDE_WEB_ORIGIN/user/tickets"
 curl -sS -D - -o /dev/null "$EVENTIDE_WEB_ORIGIN/admin/login"
 ```
 
-Expect `200` with JSON from Render’s OpenAPI path, `401` with FastAPI JSON and `Cache-Control: no-store` for the unauthenticated profile request, and `200` with HTML for both client routes. In the browser, open the Vercel site, register a test attendee, and sign in. This exercises the database and confirms the API proxy handles POST requests and bearer authentication.
+Expect `200` with JSON from Render’s OpenAPI path, `422` with FastAPI’s missing-field errors for the empty login POST, `401` for the unauthenticated profile request, and `200` with HTML for both client routes. Both API responses should include `Cache-Control: no-store`. In the browser, open the Vercel site, register a test attendee, and sign in to verify database access and bearer authentication through the proxy.
 
 ### Set up the first organizer
 
