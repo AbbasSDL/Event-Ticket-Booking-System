@@ -34,7 +34,7 @@ flowchart LR
 
 The browser uses regular links for `/user/home`, `/user/tickets`, `/user/profile`, `/admin/login`, and the organizer workspace. The History API handles normal in-app clicks and back/forward traversal. The index page is the user portal, and `/user/login` continues to open it. Reloading a protected user page preserves its destination across sign-in. Organizer login still routes first-time organizers to `/admin/profile`.
 
-The login API issues a signed JWT. The client stores the bearer token and role in the tab’s existing `sessionStorage` keys. The client expiry timer uses the API’s duration, which matches the token duration. For pre-refactor sessions that lack a stored expiry, the API’s 401 response still expires the session. A response from a superseded sign-in cannot sign out a newer session. Logout clears browser state. FastAPI validates the token and reads the current user and role from the database on protected requests.
+The login API issues a signed JWT. The client stores the session in `localStorage` so same-origin tabs can share it. An existing tab migrates its `sessionStorage` session when it loads the updated app and there is no shared session record. Storage events synchronize sign-in, profile completion, sign-out, and expiry across open tabs. The expiry timer uses the duration from the API. Older sessions without a stored expiry expire on an API 401. A response from a superseded sign-in cannot sign out a newer session. FastAPI validates the token and reads the current user and role from the database on protected requests.
 
 ## Backend responsibilities
 

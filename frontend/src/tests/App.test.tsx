@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../app/App'
+import { readSession, saveSession } from '../services/session'
 
 afterEach(() => {
   cleanup()
   sessionStorage.clear()
-  localStorage.removeItem('eventide-theme')
+  localStorage.clear()
   document.documentElement.classList.remove('dark', 'light')
   vi.restoreAllMocks()
   window.history.pushState({}, '', '/')
@@ -57,9 +58,26 @@ describe('homepage authentication', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Your session expired or is invalid. Please sign in again.',
     )
-    expect(sessionStorage.getItem('access_token')).toBeNull()
-    expect(sessionStorage.getItem('account_role')).toBeNull()
+    expect(readSession()).toBeNull()
     expect(window.location.pathname).toBe('/admin/login')
+  })
+
+  it('clears an expired shared session when a new tab opens the homepage', () => {
+    saveSession({
+      access_token: 'expired-admin-token',
+      token_type: 'bearer',
+      expires_in: 60,
+      role: 'admin',
+      profile_complete: true,
+    })
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_001)
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'User sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Your session expired or is invalid.')
+    expect(readSession()).toBeNull()
+    expect(window.location.pathname).toBe('/')
   })
 
   it('uses the shared login API and stores a token only for the matching role', async () => {
@@ -102,8 +120,7 @@ describe('homepage authentication', () => {
         }),
       }),
     )
-    expect(sessionStorage.getItem('access_token')).toBe('signed-admin-token')
-    expect(sessionStorage.getItem('account_role')).toBe('admin')
+    expect(readSession()).toMatchObject({ token: 'signed-admin-token', role: 'admin' })
   })
 
   it('rejects a regular-user account at the admin login screen', async () => {
@@ -133,7 +150,7 @@ describe('homepage authentication', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This account does not have admin access.',
     )
-    expect(sessionStorage.getItem('access_token')).toBeNull()
+    expect(readSession()).toBeNull()
   })
 
   it('shows a safe fallback for a plain-text server error', async () => {
@@ -216,7 +233,7 @@ describe('homepage authentication', () => {
       }),
     )
     expect(screen.getByRole('button', { name: 'User sign in' })).toBeInTheDocument()
-    expect(sessionStorage.getItem('access_token')).toBeNull()
+    expect(readSession()).toBeNull()
   })
 
   it('does not offer public registration in the admin tab', () => {
@@ -283,7 +300,7 @@ describe('homepage authentication', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
 
     expect(await screen.findByRole('heading', { name: 'Event management' })).toBeInTheDocument()
-    expect(sessionStorage.getItem('profile_complete')).toBe('true')
+    expect(readSession()?.profileComplete).toBe(true)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/profile',
       expect.objectContaining({
@@ -334,5 +351,5 @@ it('discards a portal sign-in response after browser history changes the portal'
   })
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'User sign in' })).toBeEnabled())
-  expect(sessionStorage.getItem('access_token')).toBeNull()
+  expect(readSession()).toBeNull()
 })

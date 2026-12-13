@@ -136,7 +136,14 @@ async function userJourney(browser, baseURL, audits) {
   await trigger.click()
   const quantity = checkout.getByLabel('Number of tickets')
   const submit = checkout.getByRole('button', { name: 'Confirm demo booking' })
-  await quantity.fill('0')
+  assert.equal(await quantity.inputValue(), '1')
+  await quantity.clear()
+  for (const invalidQuantity of ['0', '-1', '1.5', '1e1']) {
+    await quantity.fill(invalidQuantity)
+    assert.equal(await quantity.inputValue(), '')
+    assert.equal(await submit.isDisabled(), true)
+  }
+  await quantity.fill('21')
   assert.equal(await submit.isDisabled(), true)
   await quantity.fill('2')
   await checkout.getByLabel('Payment method').selectOption('demo_upi')
@@ -170,10 +177,29 @@ async function userJourney(browser, baseURL, audits) {
   await page.getByText('Browser Attendee Updated').waitFor()
   await audit(page, 'user profile, dark', audits)
 
-  await page.evaluate(() => sessionStorage.setItem('access_token', 'invalid-browser-test-session'))
+  const secondTab = await context.newPage()
+  await secondTab.goto('/')
+  await secondTab.getByRole('region', { name: 'Events', exact: true }).waitFor()
+  await secondTab.goto('/user/tickets')
+  await secondTab.getByText('You do not have any tickets yet.').waitFor()
+  await page.bringToFront()
+
+  await page.route(
+    '**/api/auth/profile',
+    (route) =>
+      route.continue({
+        headers: {
+          ...route.request().headers(),
+          authorization: 'Bearer invalid-browser-test-session',
+        },
+      }),
+    { times: 1 },
+  )
   await page.reload()
   await page.getByText('Your session expired or is invalid. Please sign in again.').waitFor()
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('access_token')), null)
+  await secondTab.getByRole('heading', { name: 'User sign in' }).waitFor()
+  await secondTab.reload()
+  await secondTab.getByRole('heading', { name: 'User sign in' }).waitFor()
   await context.close()
 }
 
@@ -182,14 +208,20 @@ async function adminJourney(browser, baseURL, audits, scratch) {
   const page = await context.newPage()
   await page.goto('/admin/home')
   await page.getByRole('heading', { name: 'Admin sign in' }).waitFor()
+  const secondTab = await context.newPage()
+  await secondTab.goto('/admin/login')
+  await secondTab.getByRole('heading', { name: 'Admin sign in' }).waitFor()
+  await page.bringToFront()
 
   await signIn(page, 'viewer@example.com', 'Admin')
   await page.getByText('This account does not have admin access.').waitFor()
   await signIn(page, 'qa-organizer@example.com', 'Admin')
   await page.getByRole('heading', { name: 'Complete your profile' }).waitFor()
+  await secondTab.getByRole('heading', { name: 'Complete your profile' }).waitFor()
   await page.getByLabel('Full name', { exact: true }).fill('QA Organizer')
   await page.getByRole('button', { name: 'Save and continue' }).click()
   await page.getByRole('heading', { name: 'Event management' }).waitFor()
+  await secondTab.getByRole('heading', { name: 'Event management' }).waitFor()
   await audit(page, 'admin dashboard, light', audits)
 
   await page.getByLabel('Event page link').fill('https://events.example.com/eventide-demo')
@@ -220,6 +252,7 @@ async function adminJourney(browser, baseURL, audits, scratch) {
   await page.getByText('Updated Browser Conference deleted.', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByRole('heading', { name: 'User sign in' }).waitFor()
+  await secondTab.getByRole('heading', { name: 'Admin sign in' }).waitFor()
   await context.close()
 }
 

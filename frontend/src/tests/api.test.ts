@@ -7,15 +7,24 @@ import {
 } from '../features/bookings/api'
 import { importEventPreview, listEvents, uploadEventImage } from '../features/events/api'
 import { getProfile, updateProfile } from '../features/profile/api'
+import { saveSession } from '../services/session'
+
+const loginResult = {
+  access_token: 'test-token',
+  token_type: 'bearer',
+  expires_in: 1800,
+  role: 'user',
+  profile_complete: true,
+} as const
 
 afterEach(() => {
-  sessionStorage.clear()
+  localStorage.clear()
   vi.restoreAllMocks()
 })
 
 describe('authenticated event API', () => {
   it('sends the signed-in token when loading events', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ items: [] }), {
         status: 200,
@@ -37,7 +46,7 @@ describe('authenticated event API', () => {
   })
 
   it('loads the signed-in user ticket list', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -74,7 +83,7 @@ describe('authenticated event API', () => {
   })
 
   it('cancels a booking through the authenticated endpoint', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -108,7 +117,7 @@ describe('authenticated event API', () => {
   })
 
   it('uploads event media with the signed-in token and image content type', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const image = new File(['png bytes'], 'poster.png', { type: 'image/png' })
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
@@ -139,7 +148,7 @@ describe('authenticated event API', () => {
   })
 
   it('requests an authenticated event-link preview', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -168,7 +177,7 @@ describe('authenticated event API', () => {
   })
 
   it('submits the ticket quantity and demo payment method', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -205,7 +214,7 @@ describe('authenticated event API', () => {
   })
 
   it('loads and updates the signed-in user profile', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const profile = {
       id: 1,
       email: 'user@example.com',
@@ -244,7 +253,7 @@ describe('authenticated event API', () => {
   })
 
   it('clears only cancelled tickets from the authenticated ticket list', async () => {
-    sessionStorage.setItem('access_token', 'test-token')
+    saveSession(loginResult)
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ hidden_count: 2 }), {
         status: 200,
